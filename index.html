@@ -203,10 +203,10 @@ footer { color: var(--muted); font-size: .9rem; padding: 56px 0 48px; }
 <script>
 /* ---------- settings: edit these ---------- */
 const CONFIG = {
-  title: 'Cosplays',
+  title: 'Zenith',
   subtitle: 'Cosplay photography from events',
   footer: 'All photos by Zenith. Please ask before reposting.',
-  root: 'photos',            // folder in the repo that holds your event folders
+  root: '',                  // '' = event folders sit in the repo root. Or a folder name like 'photos'
   favouritesFolder: 'favourites', // optional folder of images shown as favourites
   favouritesList: 'favourites.txt', // optional text file listing favourites, one per line
   favouritesTitle: 'Favourites',
@@ -222,6 +222,7 @@ const IMG = /\.(jpe?g|png|webp|gif|avif)$/i;
 const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
 const stem = (s) => s.replace(/\.[^.\/]+$/, '');
 const enc = (p) => p.split('/').map(encodeURIComponent).join('/');
+const pretty = (s) => s.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
 let folders = [];      // [{name, count, types:[{name, items:[item]}]}]
 let favourites = [];   // [item]
@@ -282,7 +283,8 @@ async function loadFavouriteList() {
 }
 
 function organise(tree, listed) {
-  const root = CONFIG.root.replace(/^\/|\/$/g, '') + '/';
+  const rootName = CONFIG.root.replace(/^\/|\/$/g, '');
+  const root = rootName ? rootName + '/' : '';
   const favRoot = CONFIG.favouritesFolder.replace(/^\/|\/$/g, '') + '/';
   const byFolder = new Map();
   const all = [];
@@ -290,12 +292,13 @@ function organise(tree, listed) {
 
   tree.tree.forEach((n) => {
     if (n.type !== 'blob' || !IMG.test(n.path)) return;
-    if (n.path.startsWith(root)) {
+    if (n.path.split('/').some((seg) => seg.startsWith('.'))) return;
+    if (n.path.startsWith(root) && !(root === '' && n.path.startsWith(favRoot))) {
       const rel = n.path.slice(root.length);
       const parts = rel.split('/');
       if (parts.length < 2) return;
       const type = parts.length > 2 ? parts.slice(1, -1).join(' / ') : '';
-      const item = { name: stem(parts[parts.length - 1]), src: enc(n.path), folder: parts[0], type, rel };
+      const item = { name: pretty(stem(parts[parts.length - 1])), key: stem(parts[parts.length - 1]).toLowerCase(), src: enc(n.path), folder: parts[0], type, rel };
       all.push(item);
       if (!byFolder.has(parts[0])) byFolder.set(parts[0], new Map());
       const types = byFolder.get(parts[0]);
@@ -303,7 +306,7 @@ function organise(tree, listed) {
       types.get(type).push(item);
     } else if (n.path.startsWith(favRoot)) {
       const file = n.path.split('/').pop();
-      favFolderItems.push({ name: stem(file), src: enc(n.path), folder: CONFIG.favouritesTitle, type: '', rel: n.path });
+      favFolderItems.push({ name: pretty(stem(file)), key: stem(file).toLowerCase(), src: enc(n.path), folder: CONFIG.favouritesTitle, type: '', rel: n.path });
     }
   });
 
@@ -324,7 +327,7 @@ function organise(tree, listed) {
     let q = norm(line);
     if (q.startsWith(root.toLowerCase())) q = q.slice(root.length);
     const hit = all.find((it) => norm(it.rel) === q) ||
-                all.find((it) => it.name.toLowerCase() === q);
+                all.find((it) => it.key === q);
     if (hit) add(hit);
   });
   favFolderItems.sort((a, b) => natural(a.name, b.name)).forEach(add);
@@ -374,7 +377,7 @@ function buildPills() {
   const make = (label, value) => {
     const b = document.createElement('button');
     b.className = 'pill';
-    b.textContent = label;
+    b.textContent = value ? pretty(label) : label;
     b.dataset.value = value;
     b.onclick = () => { location.hash = value ? encodeURIComponent(value) : ''; };
     pills.appendChild(b);
@@ -410,7 +413,7 @@ function homeView() {
       mosaic.appendChild(cell);
     });
     const h2 = document.createElement('h2');
-    h2.textContent = f.name;
+    h2.textContent = pretty(f.name);
     const small = document.createElement('small');
     small.textContent = f.count + (f.count === 1 ? ' photo' : ' photos');
     card.append(mosaic, h2, small);
@@ -437,7 +440,7 @@ function folderView(f) {
   const sec = document.createElement('section');
   sec.className = 'block';
   const h2 = document.createElement('h2');
-  h2.textContent = f.name;
+  h2.textContent = pretty(f.name);
   const p = document.createElement('p');
   p.textContent = f.count + (f.count === 1 ? ' photo' : ' photos');
   sec.append(h2, p);
@@ -446,7 +449,7 @@ function folderView(f) {
     box.className = 'type';
     if (t.name) {
       const h3 = document.createElement('h3');
-      h3.textContent = t.name;
+      h3.textContent = pretty(t.name);
       box.appendChild(h3);
     }
     const g = document.createElement('div');
@@ -467,7 +470,7 @@ function message(html) {
     const [tree, listed] = await Promise.all([loadTree(), loadFavouriteList()]);
     organise(tree, listed);
     if (!folders.length) {
-      message(`No photos yet. Add images like <code>${CONFIG.root}/Event name/Type/photo.jpg</code> and push.`);
+      message(`No photos yet. Add images like <code>${CONFIG.root ? CONFIG.root + '/' : ''}Event name/photo.jpg</code> and push.`);
       return;
     }
     buildPills();
@@ -518,7 +521,7 @@ function renderLb() {
   cap.textContent = it.name;
   const sub = document.createElement('div');
   sub.className = 'lb-sub';
-  sub.textContent = [it.folder, it.type].filter(Boolean).join(' / ') + '  (' + (lbIndex + 1) + ' of ' + shown.length + ')';
+  sub.textContent = [pretty(it.folder), pretty(it.type)].filter(Boolean).join(' / ') + '  (' + (lbIndex + 1) + ' of ' + shown.length + ')';
   $('#lbStage').replaceChildren(wait, img, cap, sub);
   [1, -1].forEach((d) => { new Image().src = shown[(lbIndex + d + shown.length) % shown.length].src; });
 }
