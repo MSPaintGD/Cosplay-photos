@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gallery</title>
+<meta name="theme-color" content="#14121b">
+<style>
+:root {
+  --bg: #14121b;
+  --surface: #1e1b29;
+  --surface-2: #29253a;
+  --text: #f1edf8;
+  --muted: #9d96b3;
+  --accent: #c9b8ff;
+  --accent-ink: #1a1230;
+  --radius-lg: 28px;
+  --radius-md: 20px;
+  --radius-sm: 14px;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f5f3fa;
+    --surface: #ffffff;
+    --surface-2: #e9e5f3;
+    --text: #1c1830;
+    --muted: #6d6685;
+    --accent: #5b3fd1;
+    --accent-ink: #ffffff;
+    color-scheme: light;
+  }
+}
+* { box-sizing: border-box; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Avenir Next", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  line-height: 1.5;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.wrap { width: min(1280px, 100% - 40px); margin-inline: auto; }
+
+/* header */
+header { padding: 56px 0 8px; }
+header h1 { font-size: clamp(2.6rem, 8vw, 5.5rem); font-weight: 800; letter-spacing: -0.045em; line-height: 0.95; }
+header p { color: var(--muted); font-size: 1.1rem; margin-top: 14px; max-width: 46ch; }
+
+/* folder pills */
+nav {
+  position: sticky; top: 0; z-index: 5;
+  padding: 18px 0;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.pills { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.pills::-webkit-scrollbar { display: none; }
+.pill {
+  flex: none; padding: 9px 18px; border-radius: 999px;
+  background: var(--surface); color: var(--muted);
+  font-weight: 600; font-size: .95rem;
+  transition: background .2s, color .2s;
+}
+.pill:hover { background: var(--surface-2); color: var(--text); }
+.pill[aria-current="true"] { background: var(--accent); color: var(--accent-ink); }
+
+/* clean loading: colour block + shimmer, then fade in */
+.ph { position: relative; overflow: hidden; background: var(--surface-2); }
+.ph::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.08) 50%, transparent 80%);
+  transform: translateX(-100%);
+  animation: shimmer 1.4s infinite;
+}
+.ph.ready::after, .ph.failed::after { display: none; }
+@keyframes shimmer { to { transform: translateX(100%); } }
+.ph img {
+  display: block; width: 100%; height: 100%; object-fit: cover;
+  opacity: 0; transition: opacity .5s ease, transform .5s ease;
+}
+.ph.ready img { opacity: 1; }
+
+/* home: folder cards with a mosaic of photos from inside */
+.folders {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 36px 24px;
+  padding: 28px 0 24px;
+}
+.fcard { display: block; width: 100%; text-align: left; }
+.mosaic {
+  aspect-ratio: 5 / 4;
+  display: grid; gap: 5px; padding: 5px;
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  transition: transform .3s ease, box-shadow .3s ease;
+}
+.mosaic .cell { border-radius: 19px; }
+.m1 { grid-template: 1fr / 1fr; }
+.m2 { grid-template: 1fr / 1fr 1fr; }
+.m3 { grid-template: 1fr 1fr / 1.25fr 1fr; }
+.m3 .cell:first-child { grid-row: span 2; }
+.m4 { grid-template: 1fr 1fr / 1fr 1fr; }
+.fcard:hover .mosaic { transform: translateY(-4px); box-shadow: 0 18px 40px -16px rgba(0,0,0,.6); }
+.fcard:hover .cell img { transform: scale(1.06); }
+.fcard h2 { font-size: 1.3rem; letter-spacing: -0.02em; margin: 16px 6px 0; }
+.fcard small { display: block; color: var(--muted); font-size: .95rem; margin: 0 6px; }
+
+/* sections inside a folder and favourites */
+.block { padding: 28px 0 8px; }
+.block > h2 { font-size: clamp(1.7rem, 4vw, 2.6rem); letter-spacing: -0.035em; line-height: 1.05; }
+.block > p { color: var(--muted); margin-top: 6px; }
+.type { margin-top: 22px; }
+.type > h3 {
+  display: inline-block;
+  padding: 5px 14px; border-radius: 999px;
+  background: var(--surface); color: var(--muted);
+  font-size: .95rem; font-weight: 600;
+  margin-bottom: 14px;
+}
+.fav { margin-top: 28px; }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 22px 16px;
+  margin-top: 16px;
+}
+.type .grid { margin-top: 0; }
+.item { display: block; text-align: left; width: 100%; }
+.item .name {
+  display: block; margin: 9px 4px 0;
+  font-size: .9rem; color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.item:hover .name { color: var(--text); }
+.thumb { aspect-ratio: 4 / 5; border-radius: var(--radius-md); transition: transform .25s ease, box-shadow .25s ease; }
+.item:hover .thumb { transform: translateY(-3px); box-shadow: 0 16px 34px -14px rgba(0,0,0,.6); }
+
+.msg { color: var(--muted); padding: 90px 0; text-align: center; max-width: 56ch; margin-inline: auto; }
+.msg code { background: var(--surface); padding: 2px 8px; border-radius: 8px; color: var(--text); }
+footer { color: var(--muted); font-size: .9rem; padding: 56px 0 48px; }
+
+/* lightbox */
+.lb {
+  position: fixed; inset: 0; z-index: 20;
+  display: none; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--bg) 92%, black);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.lb.open { display: flex; }
+.lb-stage { display: flex; flex-direction: column; align-items: center; gap: 14px; max-width: 94vw; }
+.lb-stage img {
+  max-width: 94vw; max-height: 78vh; width: auto; height: auto;
+  border-radius: var(--radius-md);
+  opacity: 0; transition: opacity .35s ease;
+}
+.lb-stage img.ready { opacity: 1; }
+.lb-wait { width: min(60vw, 280px); aspect-ratio: 4 / 5; border-radius: var(--radius-md); position: absolute; }
+.lb-cap { color: var(--text); font-weight: 600; text-align: center; max-width: 80vw; overflow-wrap: anywhere; }
+.lb-sub { color: var(--muted); font-size: .9rem; margin-top: -10px; text-align: center; }
+.lb-btn {
+  position: absolute; width: 48px; height: 48px; border-radius: 50%;
+  background: var(--surface); display: grid; place-items: center;
+  font-size: 1.3rem; transition: background .2s;
+}
+.lb-btn:hover { background: var(--surface-2); }
+.lb-close { top: 18px; right: 18px; }
+.lb-prev { left: 18px; top: 50%; transform: translateY(-50%); }
+.lb-next { right: 18px; top: 50%; transform: translateY(-50%); }
+@media (max-width: 640px) {
+  .lb-prev, .lb-next { display: none; }
+  .grid { grid-template-columns: repeat(2, 1fr); gap: 16px 10px; }
+  .thumb { border-radius: var(--radius-sm); }
+  .folders { gap: 28px 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="title">Gallery</h1>
+    <p id="subtitle"></p>
+  </header>
+</div>
+<nav><div class="wrap"><div class="pills" id="pills"></div></div></nav>
+<main class="wrap" id="main" aria-live="polite"><div class="msg">Loading photos...</div></main>
+<div class="wrap"><footer id="footer"></footer></div>
+
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Photo viewer">
+  <div class="lb-stage" id="lbStage"></div>
+  <button class="lb-btn lb-close" id="lbClose" aria-label="Close">&#x2715;</button>
+  <button class="lb-btn lb-prev" id="lbPrev" aria-label="Previous photo">&#x2039;</button>
+  <button class="lb-btn lb-next" id="lbNext" aria-label="Next photo">&#x203A;</button>
+</div>
+
+<script>
+/* ---------- settings: edit these ---------- */
+const CONFIG = {
+  title: 'Cosplays',
+  subtitle: 'Cosplay photography from events',
+  footer: 'All photos by Zenith. Please ask before reposting.',
+  root: 'photos',            // folder in the repo that holds your event folders
+  favouritesFolder: 'favourites', // optional folder of images shown as favourites
+  favouritesList: 'favourites.txt', // optional text file listing favourites, one per line
+  favouritesTitle: 'Favourites',
+  owner: '',                 // leave empty on username.github.io/repo, fill in for a custom domain
+  repo: '',
+  branch: ''                 // empty = the repo's default branch
+};
+/* ------------------------------------------ */
+
+const $ = (s) => document.querySelector(s);
+const main = $('#main');
+const IMG = /\.(jpe?g|png|webp|gif|avif)$/i;
+const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+const stem = (s) => s.replace(/\.[^.\/]+$/, '');
+const enc = (p) => p.split('/').map(encodeURIComponent).join('/');
+
+let folders = [];      // [{name, count, types:[{name, items:[item]}]}]
+let favourites = [];   // [item]
+let shown = [];        // what the lightbox steps through
+let lbIndex = 0;
+
+$('#title').textContent = CONFIG.title;
+$('#subtitle').textContent = CONFIG.subtitle;
+$('#footer').textContent = CONFIG.footer;
+document.title = CONFIG.title;
+
+function repoInfo() {
+  let { owner, repo } = CONFIG;
+  const host = location.hostname;
+  if (!owner && host.endsWith('.github.io')) {
+    owner = host.split('.')[0];
+    repo = repo || location.pathname.split('/').filter(Boolean)[0] || host;
+  }
+  return owner && repo ? { owner, repo } : null;
+}
+
+async function gh(url) {
+  const r = await fetch(url, { headers: { Accept: 'application/vnd.github+json' } });
+  if (!r.ok) throw Object.assign(new Error('GitHub API ' + r.status), { status: r.status });
+  return r.json();
+}
+
+async function loadTree() {
+  const info = repoInfo();
+  if (!info) throw new Error('NO_REPO');
+  const key = 'tree:' + info.owner + '/' + info.repo + '/' + CONFIG.branch;
+  try {
+    const c = JSON.parse(sessionStorage.getItem(key));
+    if (c && Date.now() - c.t < 5 * 60 * 1000) return c.d;
+  } catch (e) {}
+  const api = `https://api.github.com/repos/${info.owner}/${info.repo}`;
+  let branch = CONFIG.branch || 'HEAD';
+  let tree;
+  try {
+    tree = await gh(`${api}/git/trees/${branch}?recursive=1`);
+  } catch (e) {
+    if (CONFIG.branch) throw e;
+    branch = (await gh(api)).default_branch;
+    tree = await gh(`${api}/git/trees/${branch}?recursive=1`);
+  }
+  try { sessionStorage.setItem(key, JSON.stringify({ t: Date.now(), d: tree })); } catch (e) {}
+  return tree;
+}
+
+async function loadFavouriteList() {
+  try {
+    const r = await fetch(CONFIG.favouritesList, { cache: 'no-cache' });
+    if (!r.ok) return [];
+    const text = await r.text();
+    if (/^\s*</.test(text)) return [];   // got an html page, not a list
+    return text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+  } catch (e) { return []; }
+}
+
+function organise(tree, listed) {
+  const root = CONFIG.root.replace(/^\/|\/$/g, '') + '/';
+  const favRoot = CONFIG.favouritesFolder.replace(/^\/|\/$/g, '') + '/';
+  const byFolder = new Map();
+  const all = [];
+  const favFolderItems = [];
+
+  tree.tree.forEach((n) => {
+    if (n.type !== 'blob' || !IMG.test(n.path)) return;
+    if (n.path.startsWith(root)) {
+      const rel = n.path.slice(root.length);
+      const parts = rel.split('/');
+      if (parts.length < 2) return;
+      const type = parts.length > 2 ? parts.slice(1, -1).join(' / ') : '';
+      const item = { name: stem(parts[parts.length - 1]), src: enc(n.path), folder: parts[0], type, rel };
+      all.push(item);
+      if (!byFolder.has(parts[0])) byFolder.set(parts[0], new Map());
+      const types = byFolder.get(parts[0]);
+      if (!types.has(type)) types.set(type, []);
+      types.get(type).push(item);
+    } else if (n.path.startsWith(favRoot)) {
+      const file = n.path.split('/').pop();
+      favFolderItems.push({ name: stem(file), src: enc(n.path), folder: CONFIG.favouritesTitle, type: '', rel: n.path });
+    }
+  });
+
+  folders = [...byFolder.keys()].sort(natural).map((fname) => {
+    const types = [...byFolder.get(fname).keys()].sort(natural).map((tname) => ({
+      name: tname,
+      items: byFolder.get(fname).get(tname).sort((a, b) => natural(a.name, b.name))
+    }));
+    return { name: fname, count: types.reduce((n, t) => n + t.items.length, 0), types };
+  });
+
+  // favourites: the listed ones (matched by path or file name), then the favourites folder
+  const norm = (s) => stem(s.replace(/\\/g, '/').replace(/^\/+/, '')).toLowerCase();
+  const seen = new Set();
+  favourites = [];
+  const add = (it) => { if (!seen.has(it.src)) { seen.add(it.src); favourites.push(it); } };
+  listed.forEach((line) => {
+    let q = norm(line);
+    if (q.startsWith(root.toLowerCase())) q = q.slice(root.length);
+    const hit = all.find((it) => norm(it.rel) === q) ||
+                all.find((it) => it.name.toLowerCase() === q);
+    if (hit) add(hit);
+  });
+  favFolderItems.sort((a, b) => natural(a.name, b.name)).forEach(add);
+}
+
+/* a few small crops per folder: first photo of each type, then fill up to four */
+function previewFor(folder) {
+  const picks = [];
+  folder.types.forEach((t) => { if (picks.length < 4) picks.push(t.items[0]); });
+  for (const t of folder.types) {
+    for (const it of t.items) {
+      if (picks.length >= 4) return picks;
+      if (!picks.includes(it)) picks.push(it);
+    }
+  }
+  return picks;
+}
+
+function lazyImg(box, it, alt) {
+  const img = new Image();
+  img.alt = alt || '';
+  img.loading = 'lazy';
+  img.decoding = 'async';
+  img.onload = () => box.classList.add('ready');
+  img.onerror = () => box.classList.add('failed');
+  img.src = it.src;
+  box.appendChild(img);
+}
+
+function tile(it, idx) {
+  const btn = document.createElement('button');
+  btn.className = 'item';
+  const thumb = document.createElement('div');
+  thumb.className = 'ph thumb';
+  lazyImg(thumb, it, it.name);
+  const cap = document.createElement('span');
+  cap.className = 'name';
+  cap.textContent = it.name;
+  btn.append(thumb, cap);
+  btn.onclick = () => openLb(idx);
+  return btn;
+}
+
+function buildPills() {
+  const pills = $('#pills');
+  pills.replaceChildren();
+  const make = (label, value) => {
+    const b = document.createElement('button');
+    b.className = 'pill';
+    b.textContent = label;
+    b.dataset.value = value;
+    b.onclick = () => { location.hash = value ? encodeURIComponent(value) : ''; };
+    pills.appendChild(b);
+  };
+  make('Home', '');
+  folders.forEach((f) => make(f.name, f.name));
+}
+
+function render() {
+  const sel = decodeURIComponent(location.hash.slice(1));
+  const folder = folders.find((f) => f.name === sel);
+  document.querySelectorAll('.pill').forEach((p) => p.setAttribute('aria-current', String(p.dataset.value === (folder ? folder.name : ''))));
+  shown = [];
+  main.replaceChildren(folder ? folderView(folder) : homeView());
+  scrollTo(0, 0);
+}
+
+function homeView() {
+  const frag = document.createDocumentFragment();
+
+  const grid = document.createElement('div');
+  grid.className = 'folders';
+  folders.forEach((f) => {
+    const picks = previewFor(f);
+    const card = document.createElement('button');
+    card.className = 'fcard';
+    const mosaic = document.createElement('div');
+    mosaic.className = 'mosaic m' + picks.length;
+    picks.forEach((it) => {
+      const cell = document.createElement('div');
+      cell.className = 'ph cell';
+      lazyImg(cell, it, '');
+      mosaic.appendChild(cell);
+    });
+    const h2 = document.createElement('h2');
+    h2.textContent = f.name;
+    const small = document.createElement('small');
+    small.textContent = f.count + (f.count === 1 ? ' photo' : ' photos');
+    card.append(mosaic, h2, small);
+    card.onclick = () => { location.hash = encodeURIComponent(f.name); };
+    grid.appendChild(card);
+  });
+  frag.appendChild(grid);
+
+  if (favourites.length) {
+    const sec = document.createElement('section');
+    sec.className = 'block fav';
+    const h2 = document.createElement('h2');
+    h2.textContent = CONFIG.favouritesTitle;
+    const g = document.createElement('div');
+    g.className = 'grid';
+    favourites.forEach((it) => g.appendChild(tile(it, shown.push(it) - 1)));
+    sec.append(h2, g);
+    frag.appendChild(sec);
+  }
+  return frag;
+}
+
+function folderView(f) {
+  const sec = document.createElement('section');
+  sec.className = 'block';
+  const h2 = document.createElement('h2');
+  h2.textContent = f.name;
+  const p = document.createElement('p');
+  p.textContent = f.count + (f.count === 1 ? ' photo' : ' photos');
+  sec.append(h2, p);
+  f.types.forEach((t) => {
+    const box = document.createElement('div');
+    box.className = 'type';
+    if (t.name) {
+      const h3 = document.createElement('h3');
+      h3.textContent = t.name;
+      box.appendChild(h3);
+    }
+    const g = document.createElement('div');
+    g.className = 'grid';
+    t.items.forEach((it) => g.appendChild(tile(it, shown.push(it) - 1)));
+    box.appendChild(g);
+    sec.appendChild(box);
+  });
+  return sec;
+}
+
+function message(html) {
+  main.innerHTML = '<div class="msg">' + html + '</div>';
+}
+
+(async () => {
+  try {
+    const [tree, listed] = await Promise.all([loadTree(), loadFavouriteList()]);
+    organise(tree, listed);
+    if (!folders.length) {
+      message(`No photos yet. Add images like <code>${CONFIG.root}/Event name/Type/photo.jpg</code> and push.`);
+      return;
+    }
+    buildPills();
+    render();
+  } catch (e) {
+    if (e.message === 'NO_REPO') {
+      message('Set <code>owner</code> and <code>repo</code> in CONFIG at the top of index.html. This only works once it is on GitHub Pages.');
+    } else if (e.status === 403) {
+      message('GitHub is rate limiting this connection. Wait a few minutes and refresh.');
+    } else if (e.status === 404) {
+      message('Could not find the repo. It needs to be public, and owner, repo and branch in CONFIG must match.');
+    } else {
+      message('Could not load the photo list. Check your connection and refresh.');
+    }
+  }
+})();
+
+addEventListener('hashchange', () => { if (folders.length) render(); });
+
+/* ---------- lightbox ---------- */
+const lb = $('#lb');
+function openLb(i) {
+  lbIndex = i;
+  lb.classList.add('open');
+  document.body.style.overflow = 'hidden';
+  renderLb();
+  $('#lbClose').focus();
+}
+function closeLb() {
+  lb.classList.remove('open');
+  document.body.style.overflow = '';
+}
+function stepLb(d) {
+  lbIndex = (lbIndex + d + shown.length) % shown.length;
+  renderLb();
+}
+function renderLb() {
+  const it = shown[lbIndex];
+  const wait = document.createElement('div');
+  wait.className = 'ph lb-wait';
+  const img = new Image();
+  img.alt = it.name;
+  img.onload = () => { img.classList.add('ready'); wait.remove(); };
+  img.onerror = () => wait.remove();
+  img.src = it.src;
+  const cap = document.createElement('div');
+  cap.className = 'lb-cap';
+  cap.textContent = it.name;
+  const sub = document.createElement('div');
+  sub.className = 'lb-sub';
+  sub.textContent = [it.folder, it.type].filter(Boolean).join(' / ') + '  (' + (lbIndex + 1) + ' of ' + shown.length + ')';
+  $('#lbStage').replaceChildren(wait, img, cap, sub);
+  [1, -1].forEach((d) => { new Image().src = shown[(lbIndex + d + shown.length) % shown.length].src; });
+}
+$('#lbClose').onclick = closeLb;
+$('#lbPrev').onclick = () => stepLb(-1);
+$('#lbNext').onclick = () => stepLb(1);
+lb.addEventListener('click', (e) => { if (e.target === lb) closeLb(); });
+addEventListener('keydown', (e) => {
+  if (!lb.classList.contains('open')) return;
+  if (e.key === 'Escape') closeLb();
+  if (e.key === 'ArrowLeft') stepLb(-1);
+  if (e.key === 'ArrowRight') stepLb(1);
+});
+let sx = null;
+lb.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; }, { passive: true });
+lb.addEventListener('touchend', (e) => {
+  if (sx === null) return;
+  const dx = e.changedTouches[0].clientX - sx;
+  if (Math.abs(dx) > 50) stepLb(dx < 0 ? 1 : -1);
+  sx = null;
+});
+</script>
+</body>
+</html>
